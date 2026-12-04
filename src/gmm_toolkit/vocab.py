@@ -92,6 +92,17 @@ class Vocab:
         else:
             return self._words[0 : n]
 
+    def split_known(self, words: list[str]) -> tuple[list[str], list[str]]:
+        """ Split a list of words into two lists: in-vocabulary and out-of-vocabulary. """
+        known = []
+        unknown = []
+        for word in words:
+            if word in self:
+                known.append(word)
+            else:
+                unknown.append(word)
+        return known, unknown
+
     @property
     def counts(self) -> np.ndarray:
         """Raw frequency count of every word, indexed by id. Read-only view."""
