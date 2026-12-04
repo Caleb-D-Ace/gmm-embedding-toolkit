@@ -83,6 +83,15 @@ class Vocab:
         count = int(self._counts[word_id])
         return WordFrequency(rank=word_id, count=count, share=count / self._total_count)
 
+    def most_common(self, n: int) -> list:
+        """Return a list of strings containing the n most common words in the vocabulary"""
+        if n < 0:
+            raise ValueError(f"n must be an integer of 0 or greater (given: {n}).")
+        elif n == 0:
+            return []
+        else:
+            return self._words[0 : n]
+
     @property
     def counts(self) -> np.ndarray:
         """Raw frequency count of every word, indexed by id. Read-only view."""

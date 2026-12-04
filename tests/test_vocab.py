@@ -41,7 +41,18 @@ def test_counts_is_read_only(vocab):
     with pytest.raises(ValueError):
         vocab.counts[0] = 1
 
+def test_returns_most_common_words(vocab):
+    common_list = vocab.most_common(2)
+    assert len(common_list) == 2
+    assert vocab.frequency(common_list[0]).count > vocab.frequency(common_list[1]).count
 
+def test_zero_most_common_words(vocab):
+    assert len(vocab.most_common(0)) == 0
+
+def test_negative_most_common_words(vocab):
+    with pytest.raises(ValueError, match="0 or greater"):
+        vocab.most_common(-1)
+ 
 def test_oov_is_a_key_error_with_details(vocab):
     with pytest.raises(KeyError) as exc_info:
         vocab.id("Oak")
