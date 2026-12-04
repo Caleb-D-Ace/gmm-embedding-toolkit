@@ -170,6 +170,13 @@ class GMMModel:
         """The n nearest neighbors of a word across the whole vocabulary, leaving out the word itself."""
         return self._ranked(self.vocab.id(word), None, metric, sense_a, sense_b, n, exclude_id=self.vocab.id(word))
 
+    def sense_neighbors(self, word: str, n: int = 10, metric: str = "cosine") -> list[list[Match]]:
+        """
+        Return the top n (default: 10) most similar words for each sense of a word: result[k] is
+        most_similar(word, n, metric, sense_a=k). Comparing the lists shows what each sense means.
+        """
+        return [self.most_similar(word, n, metric, sense_a=k) for k in range(self.K)]
+
     # --- Hypernyms ---
 
     def hypernym_score(self, child: str, parent: str,

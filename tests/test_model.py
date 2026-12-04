@@ -164,6 +164,16 @@ def test_most_similar_with_fixed_sense(model):
     assert model.most_similar("bank", n=1, sense_a=1)[0].word == "river"
 
 
+def test_sense_neighbors(model):
+    by_sense = model.sense_neighbors("bank", n=2)
+    assert len(by_sense) == model.K
+    for k, neighbors in enumerate(by_sense):
+        assert neighbors == model.most_similar("bank", n=2, sense_a=k)
+        assert all(m.senses[0] == k for m in neighbors)
+    # bank's finance sense leads to money, its water sense to river
+    assert (by_sense[0][0].word, by_sense[1][0].word) == ("money", "river")
+
+
 # --- Hypernyms ---
 
 def test_hypernym_score_is_directional(model):
