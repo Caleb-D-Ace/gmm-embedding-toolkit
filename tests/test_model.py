@@ -60,6 +60,44 @@ def test_frequency(model):
     assert model.frequency("river").rank == 1
 
 
+def test_sense_separation_shape_and_symmetry(model):
+    separation = model.sense_separation("bank")
+    assert separation.shape == (2, 2)
+    np.testing.assert_array_equal(np.diag(separation), 0.0)
+    assert separation[0, 1] == pytest.approx(separation[1, 0])
+    assert separation[0, 1] > 0
+
+
+def test_sense_separation_hand_value(model):
+    # bank's senses are [1,0,0] and [0,1,0] with var 0.5 everywhere: equal variances, so the log term is 0,
+    # leaving 0.5 * squared distance / (var1 + var2) = 0.5 * 2 / 1
+    assert model.sense_separation("bank")[0, 1] == pytest.approx(1.0)
+
+
+def test_sense_separation_scales_by_variance(toy_vocab_path):
+    # Same means as bank, but four times the variance: the senses overlap more, so they're less separated
+    var = TOY_VAR.copy()
+    var[0] *= 4
+    broad = GMMModel(Vocab.load(toy_vocab_path), TOY_MU, var, TOY_WEIGHTS)
+    assert broad.sense_separation("bank")[0, 1] == pytest.approx(0.25)
+
+
+def test_effective_senses_hand_value(model):
+    # rho between bank's senses is exp(-1); weights are 0.8 / 0.2
+    expected = 1 / (0.8**2 + 0.2**2 + 2 * 0.8 * 0.2 * np.exp(-1))
+    assert model.effective_senses("bank") == pytest.approx(expected)
+
+
+def test_effective_senses_bounds(toy_vocab_path):
+    mu, var, w = TOY_MU.copy(), TOY_VAR.copy(), TOY_WEIGHTS.copy()
+    mu[0] = [[0, 0, 0], [0, 0, 0]]              # bank: two identical senses -> exactly one effective sense
+    mu[1] = [[100, 0, 0], [0, 100, 0]]          # river: completely separate senses...
+    w[1] = [0.5, 0.5]                           # ...used equally -> K effective senses
+    model = GMMModel(Vocab.load(toy_vocab_path), mu, var, w)
+    assert model.effective_senses("bank") == pytest.approx(1.0)
+    assert model.effective_senses("river") == pytest.approx(2.0)
+
+
 def test_oov_raises_everywhere(model):
     with pytest.raises(OutOfVocabularyError):
         model.similarity("bank", "oak")

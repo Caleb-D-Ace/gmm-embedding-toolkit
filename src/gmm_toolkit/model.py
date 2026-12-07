@@ -124,6 +124,46 @@ class GMMModel:
         """
         return float(self._w[self.vocab.id(word)].max())
 
+    def sense_separation(self, word: str) -> np.ndarray:
+        """
+        How far apart a word's own senses are, ignoring their weights: a symmetric (K, K) matrix of -log ρ, where
+        ρ is the normalized overlap between two senses (1 = identical Gaussians, → 0 = no overlap). So 0 means the
+        same sense, and larger means more distinct. The diagonal is always 0.
+
+        Distances between means are scaled by the senses' variances, so two broad senses with far-apart means can
+        still count as close. Reported in log space because ρ itself underflows to 0 at realistic dimensions.
+
+        Math (per pair, summed over dimensions):
+            log ρ = -0.5 * Σ_d [ (mu1 - mu2)^2 / (var1 + var2) + log( (var1 + var2) / (2 * sqrt(var1 * var2)) ) ]
+        """
+        return -self._log_sense_overlap(word)
+
+    def effective_senses(self, word: str) -> float:
+        """
+        The effective number of distinct senses a word has, between 1 and K. Combines how far apart the senses are
+        (sense_separation) with how much each is used (mix_weights): 1 / Σ_k Σ_m w_k * w_m * ρ_km.
+
+        Fully separated senses with equal weights give K. Identical senses give 1 whatever the weights, and so does
+        a single dominant sense whatever the geometry. Fully separated senses weighted 0.9/0.1 give about 1.22.
+        """
+        rho = np.exp(self._log_sense_overlap(word))
+        w = self._w[self.vocab.id(word)].astype(np.float64)
+        return float(1.0 / (w @ rho @ w))
+
+    def _log_sense_overlap(self, word: str) -> np.ndarray:
+        """The (K, K) matrix of log ρ between a word's own senses. See sense_separation."""
+        word_id = self.vocab.id(word)
+        # float64: the normalization subtracts large, nearly equal numbers, which float32 would round badly
+        mu = self._mu[word_id].astype(np.float64)
+        var = self._var[word_id].astype(np.float64)
+        # Compare the word against itself: it's the query, and the single candidate (hence [None] and [0])
+        lo = kernels.log_overlap_grid(mu, var, mu[None], var[None])[0]
+        # Normalize by each sense's overlap with itself, so identical senses score exactly log 1 = 0
+        self_overlap = np.diag(lo)
+        log_rho = lo - 0.5 * (self_overlap[:, None] + self_overlap[None, :])
+        np.fill_diagonal(log_rho, 0.0)
+        return np.minimum(log_rho, 0.0)  # ρ ≤ 1 mathematically; clip rounding noise above it
+
     # --- Comparing words ---
 
     def sense_matrix(self, word_a: str, word_b: str, metric: str = "cosine") -> np.ndarray:
