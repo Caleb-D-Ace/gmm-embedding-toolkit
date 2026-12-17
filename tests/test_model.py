@@ -98,6 +98,32 @@ def test_effective_senses_bounds(toy_vocab_path):
     assert model.effective_senses("river") == pytest.approx(2.0)
 
 
+def test_breadth_known_values(model):
+    # Every toy variance is 0.5, except nature's, which are all 2.0
+    np.testing.assert_allclose(model.sense_breadth("bank"), [np.log(0.5)] * 2, rtol=1e-6)
+    assert model.breadth("bank") == pytest.approx(np.log(0.5))
+    assert model.breadth("nature") == pytest.approx(np.log(2.0))
+
+
+@pytest.fixture
+def mixed_variance_model(toy_vocab_path):
+    """The toy model, but bank's first sense has a different variance in each dimension."""
+    var = TOY_VAR.copy()
+    var[0, 0] = [0.5, 2.0, 2.0]
+    return GMMModel(Vocab.load(toy_vocab_path), TOY_MU, var, TOY_WEIGHTS)
+
+
+def test_sense_breadth_is_the_mean_of_logs(mixed_variance_model):
+    # (-log 2 + log 2 + log 2) / 3. The log of the mean variance would be log(1.5) instead
+    expected = [np.log(2.0) / 3, np.log(0.5)]
+    np.testing.assert_allclose(mixed_variance_model.sense_breadth("bank"), expected, rtol=1e-6)
+
+
+def test_breadth_weights_senses_by_mix_weight(mixed_variance_model):
+    expected = 0.8 * np.log(2.0) / 3 + 0.2 * np.log(0.5)
+    assert mixed_variance_model.breadth("bank") == pytest.approx(expected, rel=1e-5)
+
+
 def test_oov_raises_everywhere(model):
     with pytest.raises(OutOfVocabularyError):
         model.similarity("bank", "oak")

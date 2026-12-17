@@ -2,6 +2,7 @@
 model ties the vocabulary (word strings) to the kernels (array math) and is the public entry point of the
 library: GMMModel.load() a trained model, then ask it questions about words.
 """
+from functools import cached_property
 from pathlib import Path
 from typing import Iterable, NamedTuple, Optional, Union
 
@@ -185,6 +186,15 @@ class GMMModel:
 
     # --- Comparing words ---
 
+    def breadth_percentile(self, word: str) -> float:
+        """
+        Returns the percentile of the word's breadth compared to all words in the vocabulary.
+        A low percentile means the word is more specific than most words, while a high percentile means
+        the word is broader than most words. Example: "dog" is a broad word, while "poodle" is a specific word. 
+        """
+        breadth = self.breadth(word)
+        return float(np.sum(self._all_breadths < breadth) / len(self._all_breadths) * 100)
+
     def sense_matrix(self, word_a: str, word_b: str, metric: str = "cosine") -> np.ndarray:
         """
         The full (K, K) matrix of a metric between every sense of word_a (rows) and every sense of word_b (columns).
@@ -229,6 +239,13 @@ class GMMModel:
         """The n nearest neighbors of a word across the whole vocabulary, leaving out the word itself."""
         return self._ranked(self.vocab.id(word), None, metric, sense_a, sense_b, n, exclude_id=self.vocab.id(word))
 
+    def most_similar_to_all(self, words: list[str], n: int = 10, metric: str = "cosine") -> list[Match]:
+        """
+        Gets the n nearest neighbors of an entire list of words across the whole vocabulary.
+        Tries to find the words of best fit; a "meet in the middle" calculation.
+        """
+        
+
     def sense_neighbors(self, word: str, n: int = 10, metric: str = "cosine") -> list[list[Match]]:
         """
         Return the top n (default: 10) most similar words for each sense of a word: result[k] is
@@ -263,6 +280,11 @@ class GMMModel:
 
     # --- Internals ---
 
+    @cached_property
+    def _all_breadths(self) -> np.ndarray:
+        """The breadth of every word in the vocabulary, in the same order as vocab.words()."""
+        return (np.log(self._var).mean(axis=-1) * self._w).sum(axis=-1)
+    
     def _kl_ranked(self, word, n, candidates, sense, metric) -> list[Match]:
         # Every word trivially "contains" itself (KL = 0), so it's always left out
         query_id = self.vocab.id(word)

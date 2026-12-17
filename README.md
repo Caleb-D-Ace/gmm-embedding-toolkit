@@ -2,7 +2,7 @@
 
 A query/analysis library for models trained by [gmm-word-embeddings](https://github.com/Caleb-D-Ace/gmm-word-embeddings) — a PyTorch implementation of Gaussian Mixture Word Embeddings. That repo trains a model and saves it (`sorted_vocab.json` + `gmm_embeddings.npz`/`.pt`); this one reads those files and answers questions about the words in it.
 
-This library has been designed to be useful across a large variety of general applications. My initial purpose in creating the gmm-word-embeddings repository (and this one, by extension) was
+This library has been designed to be useful across a large variety of general applications. My initial purpose in creating the gmm-word-embeddings repository (and this toolkit by extension) was
 to create an alternative word similarity ranking method for word semantic game bots (e.g. Codenames), though it should be useful for many other things.
 
 
@@ -18,7 +18,7 @@ pip install -e '.[dev]'   # also installs pytest
 
 ## Quick start
 
-Point `GMMModel.load` at the directory training wrote to, which needs `sorted_vocab.json` and `gmm_embeddings.npz`:
+Point `GMMModel.load` at the directory the GMM training loop wrote to, which needs `sorted_vocab.json` and `gmm_embeddings.npz`:
 
 ```python
 from gmm_toolkit import GMMModel, OutOfVocabularyError
