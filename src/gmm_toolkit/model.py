@@ -150,6 +150,25 @@ class GMMModel:
         w = self._w[self.vocab.id(word)].astype(np.float64)
         return float(1.0 / (w @ rho @ w))
 
+    def sense_breadth(self, word: str) -> np.ndarray:
+        """
+        Calculates the breadth of each sense of a word by averaging the log of the variances.
+        Returns an array of scores for each sense.
+        """
+        word_id = self.vocab.id(word)
+        log_var = np.log(self._var[word_id])
+        return log_var.mean(axis=1)
+
+    def breadth(self, word: str) -> float:
+        """
+        Tells us how broad a word's 'definition' is by measuring the average of the log of the variances.
+        During training, variance is clamped between [0.05, 5.0], so we average log(var) to tell us
+        a sense's typical spread. A low value means the word is very specific, while a high value means 
+        the word is broad. Example: "dog" is a broad word, while "poodle" is a specific word. 
+        """
+        word_id = self.vocab.id(word)
+        return float(np.average(self.sense_breadth(word), weights=self._w[word_id]))
+
     def _log_sense_overlap(self, word: str) -> np.ndarray:
         """The (K, K) matrix of log ρ between a word's own senses. See sense_separation."""
         word_id = self.vocab.id(word)
